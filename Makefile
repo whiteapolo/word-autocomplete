@@ -1,2 +1,2 @@
 all:
-	cc main.c libzatar/libzatar.a -o exe -lm -O3
+	cc main.c ~/projects/zlib/src/all.c -o exe -lm -O3
