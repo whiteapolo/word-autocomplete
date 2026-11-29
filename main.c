@@ -52,8 +52,7 @@ Z_String get_word_from_user(Z_Pool *pool)
 int main()
 {
     Z_Pool_Auto pool = {0};
-    // Z_String word = get_word_from_user(&pool);
-    Z_String word = z_str_new(&pool, "computr");
+    Z_String word = get_word_from_user(&pool);
     Z_Time start = z_time();
 
     FILE *fp = fopen("words.txt", "r");
@@ -66,15 +65,16 @@ int main()
     Z_String line = z_str_new(&pool, "");
 
     while (z_file_read_line(fp, &line)) {
+
         size_t edit_distance = z_sv_get_edit_distance(z_sv(word), z_sv_trim(z_sv(line)));
 
-        if (z_priority_queue_size(&queue) > 0) {
-            Word_Suggestion *curr_max = z_priority_queue_peek_max(&queue);
+        // if (z_priority_queue_size(&queue) > 0) {
+        //     Word_Suggestion *curr_max = z_priority_queue_peek_max(&queue);
 
-            if (curr_max->edit_distance <= edit_distance) {
-                continue;
-            }
-        }
+        //     if (curr_max->edit_distance <= edit_distance) {
+        //         continue;
+        //     }
+        // }
 
         Word_Suggestion *suggestion = make_word_suggestion(&pool, z_sv_trim(z_sv(line)), edit_distance);
 
