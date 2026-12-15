@@ -49,47 +49,59 @@ Z_String get_word_from_user(Z_Pool *pool)
     return word;
 }
 
+Z_Priority_Queue find_similar_words(Z_Pool *pool, Z_String_View word, size_t size)
+{
+    const char *path = "top-english-words.txt";
+
+    FILE *fp = fopen(path, "r");
+
+    if (!fp) {
+        z_perror_die("'%s' cannot be found", path);
+    }
+
+    Z_Priority_Queue queue = z_priority_queue_new_with_max_size(pool, compare_word_suggestion, size);
+    Z_String line = z_str_new(pool, "");
+
+    while (z_file_read_line(fp, &line)) {
+
+        size_t edit_distance = z_sv_get_edit_distance(word, z_sv_trim(z_sv(line)));
+
+        if (edit_distance == 0) {
+            continue;
+        }
+
+        if (z_priority_queue_size(&queue) > 0) {
+            Word_Suggestion *curr_max = z_priority_queue_peek_max(&queue);
+
+            if (curr_max->edit_distance <= edit_distance) {
+                continue;
+            }
+        }
+
+        Word_Suggestion *suggestion = make_word_suggestion(pool, z_sv_trim(z_sv(line)), edit_distance);
+
+        Word_Suggestion *old_suggestion = z_priority_queue_push(&queue, suggestion);
+        free_word_suggesiton(pool, old_suggestion);
+    }
+
+    fclose(fp);
+
+    return queue;
+}
+
 int main()
 {
     Z_Pool_Auto pool = {0};
     Z_String word = get_word_from_user(&pool);
     Z_Time start = z_time();
-
-    FILE *fp = fopen("words.txt", "r");
-
-    if (!fp) {
-        z_perror_die("words.txt cannot be found");
-    }
-
-    Z_Priority_Queue queue = z_priority_queue_new_with_max_size(&pool, compare_word_suggestion, 10);
-    Z_String line = z_str_new(&pool, "");
-
-    while (z_file_read_line(fp, &line)) {
-
-        size_t edit_distance = z_sv_get_edit_distance(z_sv(word), z_sv_trim(z_sv(line)));
-
-        // if (z_priority_queue_size(&queue) > 0) {
-        //     Word_Suggestion *curr_max = z_priority_queue_peek_max(&queue);
-
-        //     if (curr_max->edit_distance <= edit_distance) {
-        //         continue;
-        //     }
-        // }
-
-        Word_Suggestion *suggestion = make_word_suggestion(&pool, z_sv_trim(z_sv(line)), edit_distance);
-
-        Word_Suggestion *old_suggestion = z_priority_queue_push(&queue, suggestion);
-        free_word_suggesiton(&pool, old_suggestion);
-    }
-
-    fclose(fp);
+    Z_Priority_Queue queue = find_similar_words(&pool, z_sv(word), 10);
 
     while (z_priority_queue_size(&queue) > 0) {
         Word_Suggestion *suggestion = z_priority_queue_pop_min(&queue);
-        printf("%d %s\n", suggestion->edit_distance, suggestion->word);
+        printf("%zu %s\n", suggestion->edit_distance, suggestion->word);
     }
 
-    z_time_print_elapsed_mseconds(start);
+    printf("Took %gms\n", z_time_elapsed_mseconds(start));
 
     return 0;
 }
